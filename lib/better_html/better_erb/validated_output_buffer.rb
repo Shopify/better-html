@@ -4,6 +4,8 @@ module BetterHtml
   class BetterErb
     class ValidatedOutputBuffer
       class Context
+        UNSAFE_COMMENT_VALUE = /--!?>|\A-?!?>/
+
         def initialize(output, context, code, auto_escape)
           @output = output
           @context = context
@@ -118,8 +120,10 @@ module BetterHtml
 
           value = properly_escaped(value)
 
-          # in a <!-- ...here --> we disallow -->
-          if value =~ /-->/
+          # The HTML tokenizer ends a comment at "-->" and "--!>" anywhere, and at ">" or "->"
+          # right after "<!--". A value starting with ">", "->", "!>" or "-!>" can complete one of
+          # those with whatever precedes it (static text, the comment opener or another interpolation).
+          if value.match?(UNSAFE_COMMENT_VALUE)
             raise UnsafeHtmlError, "Detected invalid characters as part of the interpolation " \
               "into a html comment around: <!--#{@context[:comment_text]}<%=#{@code}%>."
           end
