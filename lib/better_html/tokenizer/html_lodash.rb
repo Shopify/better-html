@@ -26,7 +26,7 @@ module BetterHtml
 
       def scan!
         source = @buffer.source
-        pos = 0 # byte offset of the first character not yet tokenized
+        pos = 0
 
         while pos < source.bytesize
           if source.byteindex(scan_pattern, pos)
@@ -50,10 +50,6 @@ module BetterHtml
 
             @parser.append_placeholder(match)
           else
-            # `pos` is a byte offset but is used as a character index here, just
-            # as the StringScanner implementation used StringScanner#pos. Kept on
-            # purpose so tokens stay identical, although multibyte text before
-            # the last tag makes this drop or shorten the trailing text.
             text = source[pos..]
 
             add_text(text) unless text.blank?
