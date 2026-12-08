@@ -39,7 +39,8 @@ jobs:
       run: bundle exec rake
   memcheck:
     name: Memcheck
-    runs-on: ubuntu-latest
+    # ruby_memcheck 3.0.1 cannot parse the XML output of valgrind 3.26 (ubuntu-26.04).
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v3
       - name: Set up Ruby
