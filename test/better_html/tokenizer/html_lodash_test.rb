@@ -95,7 +95,75 @@ module BetterHtml
           scanner.tokens.map(&:loc).map(&:source)
       end
 
+      test "empty input has no tokens" do
+        scanner = HtmlLodash.new(buffer(""))
+        assert_equal [], scanner.tokens
+      end
+
+      test "unclosed opening delimiter is text" do
+        scanner = HtmlLodash.new(buffer("foo [% bar"))
+        assert_equal [[:text, 0, 10, "foo [% bar"]], token_summary(scanner)
+      end
+
+      test "closing delimiter without opening delimiter is text" do
+        scanner = HtmlLodash.new(buffer("foo %] bar"))
+        assert_equal [[:text, 0, 10, "foo %] bar"]], token_summary(scanner)
+      end
+
+      test "nested opening delimiter ends at the first closing delimiter" do
+        scanner = HtmlLodash.new(buffer("[% a [% b %] c %]"))
+        assert_equal [
+          [:lodash_begin, 0, 2, "[%"],
+          [:code, 2, 10, " a [% b "],
+          [:lodash_end, 10, 12, "%]"],
+          [:text, 12, 17, " c %]"],
+        ],
+          token_summary(scanner)
+      end
+
+      test "consecutive tags" do
+        scanner = HtmlLodash.new(buffer("[%= a %][%! b %]"))
+        assert_equal [
+          [:lodash_begin, 0, 2, "[%"],
+          [:indicator, 2, 3, "="],
+          [:code, 3, 6, " a "],
+          [:lodash_end, 6, 8, "%]"],
+          [:lodash_begin, 8, 10, "[%"],
+          [:indicator, 10, 11, "!"],
+          [:code, 11, 14, " b "],
+          [:lodash_end, 14, 16, "%]"],
+        ],
+          token_summary(scanner)
+      end
+
+      test "multibyte text before and inside a tag uses character positions" do
+        scanner = HtmlLodash.new(buffer("é[%= ü %]"))
+        assert_equal [
+          [:text, 0, 1, "é"],
+          [:lodash_begin, 1, 3, "[%"],
+          [:indicator, 3, 4, "="],
+          [:code, 4, 7, " ü "],
+          [:lodash_end, 7, 9, "%]"],
+        ],
+          token_summary(scanner)
+      end
+
+      test "multibyte text after a tag uses character positions" do
+        scanner = HtmlLodash.new(buffer("[% a %]日本"))
+        assert_equal [
+          [:lodash_begin, 0, 2, "[%"],
+          [:code, 2, 5, " a "],
+          [:lodash_end, 5, 7, "%]"],
+          [:text, 7, 9, "日本"],
+        ],
+          token_summary(scanner)
+      end
+
       private
+
+      def token_summary(scanner)
+        scanner.tokens.map { |token| [token.type, token.loc.begin_pos, token.loc.end_pos, token.loc.source] }
+      end
 
       def assert_attributes(attributes, token)
         attributes.each do |key, value|

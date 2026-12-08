@@ -17,7 +17,6 @@ module BetterHtml
 
       def initialize(buffer)
         @buffer = buffer
-        @scanner = StringScanner.new(buffer.source)
         @parser = HtmlTokenizer::Parser.new
         @tokens = []
         scan!
@@ -26,17 +25,18 @@ module BetterHtml
       private
 
       def scan!
-        while @scanner.rest?
-          scanned = @scanner.scan_until(scan_pattern)
+        source = @buffer.source
+        pos = 0
 
-          if scanned.present?
-            captures = scan_pattern.match(scanned).captures
+        while pos < source.bytesize
+          if source.byteindex(scan_pattern, pos)
+            match_data = Regexp.last_match
+            pos = match_data.byteoffset(0).last
 
-            if (pre_match = captures[0])
-              add_text(pre_match) if pre_match.present?
-            end
+            pre_match = match_data[:pre_patch]
+            add_text(pre_match) if pre_match.present?
 
-            match = captures[1]
+            match = match_data[:match]
 
             if (code = lodash_escape.match(match))
               add_lodash_tokens("=", code.captures[0])
@@ -50,7 +50,7 @@ module BetterHtml
 
             @parser.append_placeholder(match)
           else
-            text = @buffer.source[(@scanner.pos)..(@buffer.source.size)]
+            text = source[pos..]
 
             add_text(text) unless text.blank?
 
