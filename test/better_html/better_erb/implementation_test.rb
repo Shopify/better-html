@@ -191,6 +191,69 @@ module BetterHtml
           render("<!-- <%= value %> -->", locals: { value: "-->" })
       end
 
+      test "interpolate in comment with bang end-of-comment" do
+        e = assert_raises(ActionView::Template::Error) do
+          render("<!-- <%= value %> -->", locals: { value: "--!><script>alert(1)</script>".html_safe })
+        end
+        assert_kind_of BetterHtml::UnsafeHtmlError, e.cause
+        assert_equal "Detected invalid characters as part of the interpolation " \
+          "into a html comment around: <!-- <%= value %>.",
+          e.message
+      end
+
+      test "raw interpolation in comment with bang end-of-comment" do
+        e = assert_raises(ActionView::Template::Error) do
+          render("<!-- <%== value %> -->", locals: { value: "--!><script>alert(1)</script>" })
+        end
+        assert_kind_of BetterHtml::UnsafeHtmlError, e.cause
+        assert_equal "Detected invalid characters as part of the interpolation " \
+          "into a html comment around: <!-- <%= value %>.",
+          e.message
+      end
+
+      test "non html_safe interpolation of bang end-of-comment into comment tag" do
+        assert_equal "<!-- --!&gt; -->",
+          render("<!-- <%= value %> -->", locals: { value: "--!>" })
+      end
+
+      test "interpolate at start of comment with abrupt end-of-comment" do
+        [">", "->"].each do |terminator|
+          e = assert_raises(ActionView::Template::Error) do
+            render("<!--<%= value %> -->", locals: { value: "#{terminator}<script>alert(1)</script><!--".html_safe })
+          end
+          assert_kind_of BetterHtml::UnsafeHtmlError, e.cause
+          assert_equal "Detected invalid characters as part of the interpolation " \
+            "into a html comment around: <!--<%= value %>.",
+            e.message
+        end
+      end
+
+      test "interpolate in comment completing end-of-comment started by preceding text" do
+        { "-" => ["->", "-!>"], "--" => [">", "!>"], "--!" => [">"] }.each do |prefix, values|
+          values.each do |value|
+            e = assert_raises(ActionView::Template::Error) do
+              render("<!-- #{prefix}<%= value %> -->", locals: { value: "#{value}<script>alert(1)</script>".html_safe })
+            end
+            assert_kind_of BetterHtml::UnsafeHtmlError, e.cause
+          end
+        end
+      end
+
+      test "interpolate in comment completing end-of-comment started by preceding interpolation" do
+        e = assert_raises(ActionView::Template::Error) do
+          render("<!-- <%= a %><%= b %> -->", locals: { a: "--".html_safe, b: "!><script>alert(1)</script>".html_safe })
+        end
+        assert_kind_of BetterHtml::UnsafeHtmlError, e.cause
+        assert_equal "Detected invalid characters as part of the interpolation " \
+          "into a html comment around: <!-- <%= b %>.",
+          e.message
+      end
+
+      test "html_safe interpolation in comment with dashes and arrows that do not end it" do
+        assert_equal "<!-- a -- b -> c --! d <!-- e -->",
+          render("<!-- <%= value %> -->", locals: { value: "a -- b -> c --! d <!-- e".html_safe })
+      end
+
       test "interpolate in script tag" do
         assert_equal "<script> foo safe bar</script>",
           render("<script> foo <%= value %> bar</script>", locals: { value: "safe" })
